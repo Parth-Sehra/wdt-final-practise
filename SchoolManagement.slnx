@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SchoolManagement.Tests/SchoolManagement.Tests.csproj" />
+  <Project Path="SchoolManagement/SchoolManagement.csproj" />
+</Solution>
