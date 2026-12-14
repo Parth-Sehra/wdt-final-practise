@@ -1,7 +1,19 @@
+using Microsoft.EntityFrameworkCore;
+using SchoolManagement.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+
+// Retrieve the database connection string from configuration.
+var connectionString = builder.Configuration
+    .GetConnectionString("SchoolContext");
+
+// Register SchoolContext with the SQL Server provider.
+// Controllers can receive the context through dependency injection.
+builder.Services.AddDbContext<SchoolContext>(options =>
+    options.UseSqlServer(connectionString));
 
 var app = builder.Build();
 

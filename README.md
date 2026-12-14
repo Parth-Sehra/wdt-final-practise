@@ -621,3 +621,408 @@ dotnet build
 
 Reference the commented model classes in Models/ for complete
 working examples of these patterns.
+
+
+## 10. Database Context and Fluent API
+
+Create a Data folder and DbContext file from the repository root:
+
+```bash
+mkdir -p SchoolManagement/Data
+touch SchoolManagement/Data/SchoolContext.cs
+```
+
+### Basic DbContext Structure
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using SchoolManagement.Models;
+
+namespace SchoolManagement.Data;
+
+public class SchoolContext : DbContext
+{
+    // Receive database configuration through DI.
+    public SchoolContext(DbContextOptions<SchoolContext> options)
+        : base(options)
+    {
+    }
+
+    // Register each entity.
+    public DbSet<Student> Students { get; set; }
+    public DbSet<Course> Courses { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+    }
+}
+```
+
+Add a DbSet for every entity in the database diagram.
+
+DbContext manages database operations, entity mappings,
+relationships and change tracking.
+
+DbSet provides access to entities of a particular type.
+
+DbContextOptions allows the same context to be configured
+with different database providers, such as SQL Server and SQLite.
+
+### EF Core Configuration Methods
+
+Configuration precedence, highest to lowest:
+
+1. Fluent API
+2. Data annotations
+3. Naming conventions
+
+Use Fluent API inside OnModelCreating when explicit
+database relationship or mapping configuration is needed.
+
+### Explicit Table Mapping
+
+```csharp
+modelBuilder.Entity<Student>().ToTable("Student");
+```
+
+Sets the database table name explicitly.
+
+### One-to-Many Relationship
+
+```csharp
+modelBuilder.Entity<Course>()
+    .HasOne(c => c.Department)
+    .WithMany(d => d.Courses)
+    .HasForeignKey(c => c.DepartmentID);
+```
+
+- HasOne: Single navigation property.
+- WithMany: Collection navigation property.
+- HasForeignKey: Property storing the related entity ID.
+
+### Optional One-to-Many Relationship
+
+```csharp
+modelBuilder.Entity<Department>()
+    .HasOne(d => d.Administrator)
+    .WithMany()
+    .HasForeignKey(d => d.InstructorID)
+    .IsRequired(false);
+```
+
+Use empty WithMany() when the opposite entity does not
+contain a collection navigation property.
+
+IsRequired(false) configures an optional relationship.
+
+The foreign key must also be nullable for this pattern.
+
+### One-to-One Relationship
+
+```csharp
+modelBuilder.Entity<OfficeAssignment>()
+    .HasOne(o => o.Instructor)
+    .WithOne(i => i.OfficeAssignment)
+    .HasForeignKey<OfficeAssignment>(o => o.InstructorID);
+```
+
+Specify the dependent entity in HasForeignKey<T>().
+
+This example uses InstructorID as a shared primary
+and foreign key.
+
+### Composite Primary Key
+
+```csharp
+modelBuilder.Entity<CourseAssignment>()
+    .HasKey(ca => new { ca.CourseID, ca.InstructorID });
+```
+
+Alternative to the PrimaryKey class annotation.
+
+Only one approach is necessary.
+
+### Fluent API Quick Reference
+
+| Method | Purpose |
+|---|---|
+| Entity<T>() | Select entity to configure |
+| ToTable() | Specify database table name |
+| HasKey() | Configure primary or composite key |
+| HasOne() | Configure single navigation |
+| WithOne() | Configure one-to-one relationship |
+| WithMany() | Configure one-to-many relationship |
+| HasForeignKey() | Specify foreign key |
+| IsRequired(false) | Configure optional relationship |
+
+### Important Reminders
+
+- DbContext belongs inside the Data/ folder.
+- Define a DbSet for every required entity.
+- Pass DbContextOptions to the base constructor.
+- Configure special relationships inside OnModelCreating.
+- Conventional relationships may not need explicit configuration.
+- Do not hardcode database credentials inside DbContext.
+- Register DbContext in Program.cs before using it.
+- A successful build does not verify actual database mappings.
+
+### Verify
+
+```bash
+dotnet build
+```
+
+
+## 11. Database Connection and Dependency Injection
+
+### 11.1. Configure SQL Server Connection
+
+Add the ConnectionStrings section inside appsettings.json:
+
+```json
+{
+  "ConnectionStrings": {
+    "SchoolContext": "YOUR_CONNECTION_STRING"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+```
+
+### SQL Server Connection String Format
+
+```text
+Server=rmit.australiaeast.cloudapp.azure.com;Database=s4130677_a1;User ID=s4130677_a1;Password=PASSWORD;Encrypt=True;TrustServerCertificate=True;
+```
+
+| Parameter | Purpose |
+|---|---|
+| Server | SQL Server address |
+| Database | Name of the allocated database |
+| User ID | SQL authentication username |
+| Password | SQL authentication password |
+| Encrypt | Encrypt communication with the database |
+| TrustServerCertificate | Bypass normal server certificate validation |
+
+Use the connection details and encryption settings provided by the university.
+
+Never commit actual database credentials to GitHub.
+
+### 11.2. Connect Using VS Code SQL Server Extension
+
+Open the Command Palette (Cmd + Shift + P).
+
+Search for:
+
+```text
+MS SQL: Connect
+```
+
+Enter the database connection details:
+
+- Server name: University-provided server address.
+- Port: 1433.
+- Authentication type: SQL Login.
+- Username: Allocated SQL username.
+- Password: Allocated SQL password.
+- Database name: Allocated database name.
+- Encrypt: Mandatory.
+- Trust server certificate: Checked, as permitted by RMIT.
+
+Test the connection before connecting.
+
+### Verify Current Database
+
+Open a new SQL query from the SQL Server extension:
+
+```sql
+-- Confirm the currently connected database.
+SELECT DB_NAME() AS CurrentDatabase;
+```
+
+### Inspect Existing Tables
+
+```sql
+-- List all visible base tables in the current database.
+SELECT TABLE_SCHEMA, TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE = 'BASE TABLE';
+```
+
+An empty result indicates no visible base tables.
+
+Verify the target database before applying migrations.
+
+### 11.3. Register DbContext in Program.cs
+
+Add the required imports at the top of Program.cs:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using SchoolManagement.Data;
+```
+
+Add the following code after AddControllersWithViews()
+and before builder.Build():
+
+```csharp
+// Retrieve the database connection string from configuration.
+var connectionString = builder.Configuration
+    .GetConnectionString("SchoolContext");
+
+// Register SchoolContext with the SQL Server provider.
+// Controllers can receive the context through dependency injection.
+builder.Services.AddDbContext<SchoolContext>(options =>
+    options.UseSqlServer(connectionString));
+```
+
+| Method | Purpose |
+|---|---|
+| GetConnectionString() | Retrieve a named connection string |
+| AddDbContext<T>() | Register the database context as a service |
+| UseSqlServer() | Configure the SQL Server database provider |
+| builder.Build() | Build the application and service provider |
+
+The name passed to GetConnectionString() must match
+the configuration key inside ConnectionStrings.
+
+### 11.4. Dependency Injection in Controllers
+
+Example of receiving the registered DbContext:
+
+```csharp
+private readonly SchoolContext _context;
+
+// ASP.NET Core automatically supplies the registered context.
+public CoursesController(SchoolContext context)
+{
+    _context = context;
+}
+```
+
+Dependency injection allows controllers to receive their
+dependencies instead of constructing them manually.
+
+Benefits:
+
+- Centralised database configuration.
+- Reduced coupling between components.
+- Easier testing using alternative database providers.
+- Automatic service lifetime management.
+
+### Service Lifetimes
+
+| Lifetime | Meaning |
+|---|---|
+| Transient | New instance every time requested |
+| Scoped | One instance per scope, normally per HTTP request |
+| Singleton | One instance throughout the application lifetime |
+
+AddDbContext() registers a scoped service by default.
+
+DbContext is not thread-safe and should not normally
+be registered as a singleton.
+
+### 11.5. Program.cs Configuration Order
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+// Register application services.
+builder.Services.AddControllersWithViews();
+
+// Register DbContext and other services here.
+
+var app = builder.Build();
+
+// Configure middleware and routing here.
+
+app.Run();
+```
+
+| Before builder.Build() | After builder.Build() |
+|---|---|
+| AddControllersWithViews() | UseRouting() |
+| AddDbContext() | UseAuthorization() |
+| AddHttpClient() | MapControllerRoute() |
+| AddSession() | UseSession() |
+| AddHostedService() | app.Run() |
+
+Register services before building the application.
+
+### 11.6. Verify Database Context Configuration
+
+Execute the following commands from the solution root:
+
+```bash
+# Verify that both projects compile.
+dotnet build
+
+# Verify that EF Core discovers our database context.
+dotnet ef dbcontext list --project SchoolManagement
+
+# Inspect database provider and connection configuration.
+dotnet ef dbcontext info --project SchoolManagement
+
+# Start the MVC application.
+dotnet run --project SchoolManagement
+```
+
+### Expected DbContext Information
+
+```text
+Type: SchoolManagement.Data.SchoolContext
+Provider name: Microsoft.EntityFrameworkCore.SqlServer
+Database name: YOUR_DATABASE
+Data source: YOUR_SERVER
+Options: EngineType=SqlServer
+```
+
+| Command | Purpose |
+|---|---|
+| dotnet build | Verify compilation |
+| dbcontext list | Discover registered database contexts |
+| dbcontext info | Inspect context and provider configuration |
+| --project | Specify the project containing the context |
+| dotnet run | Start the MVC application |
+
+Open the localhost URL displayed in the terminal.
+
+Press Ctrl+C to stop the application.
+
+These commands verify configuration and application startup,
+but do not guarantee actual EF Core database connectivity.
+
+Database connectivity and schema creation will be verified
+when applying migrations.
+
+### 11.7. Common Warning
+
+```text
+Failed to determine the https port for redirect.
+```
+
+Occurs when running the application using an HTTP launch
+profile while HTTPS redirection middleware is enabled.
+
+This does not prevent local HTTP development or affect
+database connectivity.
+
+### 11.8. Important Reminders
+
+- Register DbContext before builder.Build().
+- Match the connection string configuration key.
+- Use SQL Server for the main MVC application.
+- Use SQLite for isolated automated tests.
+- Keep the DbContext constructor provider-independent.
+- Verify the target database before applying migrations.
+- Do not delete the allocated database itself.
+- Never commit passwords or database credentials.
+- A successful build does not guarantee database connectivity.
+- A successful application startup does not mean tables exist.
