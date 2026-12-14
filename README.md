@@ -341,3 +341,283 @@ Repository/
 └── SchoolManagement.Tests/
     └── SchoolManagement.Tests.csproj
 ```
+
+
+## 8. Entity Framework Core Setup
+
+From the solution root, navigate into the MVC project:
+
+```bash
+cd SchoolManagement
+```
+
+Install the required NuGet packages:
+
+```bash
+dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 10.0.12
+dotnet add package Microsoft.EntityFrameworkCore.Design --version 10.0.12
+```
+
+| Package | Purpose |
+|---|---|
+| Microsoft.EntityFrameworkCore.SqlServer | EF Core provider for SQL Server and Azure SQL Server |
+| Microsoft.EntityFrameworkCore.Design | Design-time support for EF Core CLI and migrations |
+
+Keep all EF Core packages on the same compatible version.
+
+Verify installed packages:
+
+```bash
+dotnet list package
+```
+
+Return to the solution root and build:
+
+```bash
+cd ..
+dotnet build
+```
+
+### Code First Development Order
+
+1. Install EF Core packages.
+2. Create entity models.
+3. Add data annotations and navigation properties.
+4. Create DbContext.
+5. Configure database connection and dependency injection.
+6. Generate migrations.
+7. Update the database.
+8. Seed initial data.
+
+### Database Terminology
+
+| Concept | Meaning |
+|---|---|
+| Model | C# class representing an entity |
+| Primary key | Uniquely identifies a record |
+| Foreign key | References a related entity's primary key |
+| Navigation property | Provides access to related objects |
+| Composite key | Combination of properties uniquely identifying a record |
+| DbContext | Manages database operations and entity mapping |
+| DbSet | Represents a collection of entities |
+| Migration | Describes changes to the database schema |
+
+
+## 9. Code First Models and Data Annotations
+
+Create entity classes inside the MVC project's Models/ folder.
+
+### Required imports
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
+```
+
+Only include imports required by the individual model.
+
+### Data Annotations
+
+| Annotation | Purpose |
+|---|---|
+| [Key] | Primary key |
+| [Required] | Mandatory value |
+| [StringLength(50)] | Maximum string length |
+| [StringLength(50, MinimumLength = 3)] | Minimum and maximum length |
+| [Range(0, 5)] | Inclusive numeric range |
+| [RegularExpression(...)] | Pattern validation |
+| [Display(Name = "...")] | User-friendly display label |
+| [DataType(DataType.Date)] | Date presentation |
+| [DataType(DataType.Currency)] | Currency presentation |
+| [Column(TypeName = "decimal(18,2)")] | SQL column type |
+| [ForeignKey(nameof(Property))] | Explicit foreign key mapping |
+| [NotMapped] | Exclude calculated property from database |
+| [PrimaryKey(...)] | Composite primary key |
+
+### Primary Key
+
+```csharp
+[Key]
+public int ID { get; set; }
+```
+
+### Required String with Length Validation
+
+```csharp
+[Required]
+[StringLength(50, MinimumLength = 3)]
+public string Name { get; set; } = string.Empty;
+```
+
+### Regular Expression Validation
+
+```csharp
+[Required]
+[StringLength(50)]
+[RegularExpression(@"^[A-Z][A-Za-z]*$",
+    ErrorMessage = "Must start with an uppercase letter and contain only letters.")]
+public string Name { get; set; } = string.Empty;
+```
+
+- ^ : Start of string
+- [A-Z] : One uppercase letter
+- [A-Za-z]* : Zero or more alphabetical characters
+- $ : End of string
+
+### Date Formatting
+
+```csharp
+[DataType(DataType.Date)]
+[DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}",
+    ApplyFormatInEditMode = true)]
+public DateTime StartDate { get; set; }
+```
+
+MM means month; mm means minutes.
+
+### Currency
+
+```csharp
+[DataType(DataType.Currency)]
+[Column(TypeName = "decimal(18,2)")]
+public decimal Budget { get; set; }
+```
+
+Decimal is preferable to double for monetary values.
+
+### Numeric Range
+
+```csharp
+[Range(0, 5)]
+public int Credits { get; set; }
+```
+
+### Calculated Property
+
+```csharp
+[NotMapped]
+public string FullName => $"{FirstName} {LastName}";
+```
+
+NotMapped prevents creation of an unnecessary database column.
+
+### Required Foreign Key and Navigation Property
+
+```csharp
+public int DepartmentID { get; set; }
+
+public Department Department { get; set; } = null!;
+```
+
+Foreign key stores the related entity ID.
+Navigation property provides access to the related object.
+
+null! suppresses nullable compiler warnings.
+Related data must still be loaded before accessing it.
+
+### Optional Foreign Key and Navigation Property
+
+```csharp
+public int? InstructorID { get; set; }
+
+[ForeignKey(nameof(InstructorID))]
+public Instructor? Administrator { get; set; }
+```
+
+The ? indicates an optional value or relationship.
+
+ForeignKey explicitly associates the navigation property with its FK.
+
+### Collection Navigation Property
+
+```csharp
+public ICollection<Course> Courses { get; set; }
+    = new List<Course>();
+```
+
+Represents the many side of a relationship.
+
+Initialise the collection to avoid null references.
+
+### One-to-One Relationship (Shared Primary Key)
+
+```csharp
+[Key]
+[ForeignKey(nameof(Instructor))]
+public int InstructorID { get; set; }
+
+public Instructor Instructor { get; set; } = null!;
+```
+
+The same property is both the primary key and foreign key.
+
+The opposite navigation property can be optional:
+
+```csharp
+public OfficeAssignment? OfficeAssignment { get; set; }
+```
+
+### Composite Primary Key
+
+Place the PrimaryKey annotation above the class:
+
+```csharp
+[PrimaryKey(nameof(CourseID), nameof(InstructorID))]
+public class CourseAssignment
+{
+    public int CourseID { get; set; }
+    public int InstructorID { get; set; }
+
+    public Course Course { get; set; } = null!;
+    public Instructor Instructor { get; set; } = null!;
+}
+```
+
+Requires Microsoft.EntityFrameworkCore.
+
+Alternatively, configure HasKey using Fluent API in DbContext.
+
+Do not place separate Key annotations on both properties.
+
+### Nullable Enum
+
+```csharp
+public enum Grade
+{
+    A, B, C, D, E, F
+}
+
+public Grade? Grade { get; set; }
+```
+
+Enums are stored as integers by default.
+Use ? when the value is optional.
+
+### Relationship Quick Reference
+
+| Relationship | Implementation |
+|---|---|
+| One-to-many | FK and single navigation on dependent; collection on principal |
+| One-to-one | Unique FK or shared primary key; single navigation properties |
+| Many-to-many | Junction entity containing both foreign keys |
+| Optional relationship | Nullable FK and nullable navigation property |
+
+### Important Reminders
+
+- Follow entity and property names in the provided diagram.
+- Create all related model classes before building.
+- Use meaningful validation error messages.
+- Initialise collection navigation properties.
+- Data annotations do not all become SQL constraints.
+- Range and regex validation are primarily application-level validation.
+- Include and ThenInclude load related entities when querying.
+
+### Verify Models
+
+```bash
+dotnet build
+```
+
+Reference the commented model classes in Models/ for complete
+working examples of these patterns.
