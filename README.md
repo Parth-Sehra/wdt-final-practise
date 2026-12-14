@@ -1151,3 +1151,216 @@ var student = new Student
 - MM means month; mm means minutes.
 - Verify generated column types in migration files.
 - Follow the actual question's model requirements.
+
+
+## 14. Database Seeding
+
+Create a SeedData.cs file inside the MVC project's Data/ folder.
+
+From the solution root:
+
+```bash
+touch SchoolManagement/Data/SeedData.cs
+```
+
+### 14.1. Basic Seeding Structure
+
+```csharp
+using SchoolManagement.Models;
+
+namespace SchoolManagement.Data;
+
+public static class SeedData
+{
+    public static void Initialize(SchoolContext context)
+    {
+        // Skip seeding if the database already contains data.
+        if (context.Students.Any())
+        {
+            return;
+        }
+
+        var students = new Student[]
+        {
+            new Student
+            {
+                FirstMidName = "John",
+                LastName = "Smith",
+                EnrollmentDate = new DateOnly(2026, 3, 1)
+            }
+        };
+
+        context.Students.AddRange(students);
+        context.SaveChanges();
+    }
+}
+```
+
+For multiple related tables, check all relevant DbSets
+before seeding an empty database.
+
+### 14.2. Important EF Core Methods
+
+| Method | Purpose |
+|---|---|
+| Any() | Check whether records exist |
+| Add(entity) | Track one new entity |
+| AddRange(entities) | Track multiple new entities |
+| SaveChanges() | Persist tracked changes to the database |
+
+Add and AddRange do not immediately insert records.
+SaveChanges performs the actual database operation.
+
+### 14.3. Seeding Related Entities
+
+Insert independent entities before dependent entities.
+
+Example:
+
+```csharp
+var department = new Department
+{
+    Name = "Computer Science",
+    Budget = 150000.00m,
+    StartDate = new DateOnly(2026, 1, 1)
+};
+
+context.Departments.Add(department);
+context.SaveChanges();
+
+// SaveChanges populates the generated department ID.
+var course = new Course
+{
+    CourseID = 1001,
+    Title = "Web Development",
+    Credits = 4,
+    DepartmentID = department.DepartmentID
+};
+
+context.Courses.Add(course);
+context.SaveChanges();
+```
+
+Use the actual generated primary key when setting foreign keys.
+Do not assume automatically generated IDs start at 1.
+
+### 14.4. Key Generation During Seeding
+
+Database-generated key:
+
+```csharp
+var student = new Student
+{
+    FirstMidName = "John",
+    LastName = "Smith",
+    EnrollmentDate = new DateOnly(2026, 3, 1)
+};
+```
+
+Do not explicitly supply the generated ID.
+
+Non-database-generated key:
+
+```csharp
+var course = new Course
+{
+    CourseID = 1001,
+    Title = "Web Development",
+    Credits = 4,
+    DepartmentID = department.DepartmentID
+};
+```
+
+Manually assigned keys must be supplied.
+
+### 14.5. Common Seed Value Syntax
+
+| Data type | Example |
+|---|---|
+| String | "John" |
+| Integer | 1001 |
+| Decimal | 150000.00m |
+| DateOnly | new DateOnly(2026, 3, 1) |
+| Enum | Grade.A |
+| Optional value | null |
+| Boolean | true |
+
+The m suffix specifies a decimal literal.
+
+### 14.6. Transactions (Optional Reliability Improvement)
+
+```csharp
+using var transaction = context.Database.BeginTransaction();
+
+// Add and save related entities in the correct order.
+
+transaction.Commit();
+```
+
+A transaction allows multiple SaveChanges operations
+to succeed or fail together.
+
+If an exception occurs before Commit(), disposing the
+transaction rolls back the uncommitted changes.
+
+### 14.7. Automatic Seeding on Application Startup
+
+In Program.cs, after builder.Build():
+
+```csharp
+var app = builder.Build();
+
+// Create a temporary scope for startup database operations.
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider
+        .GetRequiredService<SchoolContext>();
+
+    SeedData.Initialize(context);
+}
+```
+
+| Method | Purpose |
+|---|---|
+| CreateScope() | Create a temporary service scope |
+| GetRequiredService<T>() | Retrieve a registered dependency |
+| SeedData.Initialize() | Execute the seed data method |
+
+DbContext is scoped by default.
+Create a scope manually when using it during startup.
+
+### 14.8. Verify Seed Data
+
+From the solution root:
+
+```bash
+dotnet build
+dotnet run --project SchoolManagement
+```
+
+Inspect database records using the SQL Server extension.
+
+```sql
+SELECT COUNT(*) FROM Student;
+SELECT COUNT(*) FROM Course;
+```
+
+Run the application again and confirm that duplicate
+seed records are not inserted.
+
+### Important Reminders
+
+- Use the exact seed values specified in the question.
+- Insert independent entities before dependent entities.
+- Retrieve generated primary keys after SaveChanges().
+- Supply manually assigned primary keys explicitly.
+- Check whether data already exists before seeding.
+- Register DbContext before builder.Build().
+- Run seeding after builder.Build().
+- Apply migrations before running startup seeding.
+- Do not mix EnsureCreated() with normal migrations.
+- Use EF Core rather than raw SQL to insert records.
+- Acknowledge all resources used, including AI assistance.
+
+See Data/SeedData.cs for a complete example containing
+seven related entities and 35 seed records.

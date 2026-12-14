@@ -17,6 +17,18 @@ builder.Services.AddDbContext<SchoolContext>(options =>
 
 var app = builder.Build();
 
+// Create a temporary service scope for database seeding.
+// No HTTP request scope exists during application startup.
+using (var scope = app.Services.CreateScope())
+{
+    // Retrieve SchoolContext from the dependency injection container.
+    var context = scope.ServiceProvider
+        .GetRequiredService<SchoolContext>();
+
+    // Populate the database only if it is empty.
+    SeedData.Initialize(context);
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
