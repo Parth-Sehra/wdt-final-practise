@@ -30,7 +30,7 @@ public class Student
     [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}",
         ApplyFormatInEditMode = true)]
     [Display(Name = "Enrollment Date")]
-    public DateTime EnrollmentDate { get; set; }
+    public DateOnly EnrollmentDate { get; set; }
 
     // Calculated property: generated from existing properties,
     // rather than stored as a separate database column.

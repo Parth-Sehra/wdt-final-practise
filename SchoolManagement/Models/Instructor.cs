@@ -27,7 +27,7 @@ public class Instructor
     [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}",
         ApplyFormatInEditMode = true)]
     [Display(Name = "Hire Date")]
-    public DateTime HireDate { get; set; }
+    public DateOnly HireDate { get; set; }
 
     // Calculate the full name without storing another column.
     [NotMapped]

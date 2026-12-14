@@ -1026,3 +1026,128 @@ database connectivity.
 - Never commit passwords or database credentials.
 - A successful build does not guarantee database connectivity.
 - A successful application startup does not mean tables exist.
+
+
+## 12. Additional Code First Modelling Patterns
+
+### 12.1. Database-Generated Primary Key
+
+```csharp
+[Key]
+public int ID { get; set; }
+```
+
+EF Core normally configures a conventional integer primary
+key as database-generated.
+
+SQL Server generates the ID when inserting a record.
+
+Explicit alternative:
+
+```csharp
+[Key]
+[DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+public int ID { get; set; }
+```
+
+Do not manually supply IDs for normal identity inserts.
+
+### 12.2. Non-Database-Generated Primary Key
+
+```csharp
+using System.ComponentModel.DataAnnotations.Schema;
+```
+
+```csharp
+[Key]
+[DatabaseGenerated(DatabaseGeneratedOption.None)]
+public int CourseID { get; set; }
+```
+
+The application must explicitly assign the primary key.
+
+Useful when the question specifies identifiers that must
+be preserved exactly.
+
+Example:
+
+```csharp
+var course = new Course
+{
+    CourseID = 1001,
+    Title = "Web Development",
+    Credits = 4,
+    DepartmentID = 1
+};
+```
+
+### Database Generation Options
+
+| Option | Purpose |
+|---|---|
+| None | Application supplies the value |
+| Identity | Database generates value on insert |
+| Computed | Database calculates the value as configured |
+
+Follow the key generation strategy specified in the question.
+
+### 12.3. Date Without Time Component
+
+Recommended approach using DateOnly:
+
+```csharp
+[DataType(DataType.Date)]
+[DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}",
+    ApplyFormatInEditMode = true)]
+public DateOnly StartDate { get; set; }
+```
+
+DateOnly represents a date without hours, minutes or seconds.
+
+EF Core maps DateOnly to the SQL Server date column type.
+
+Alternative using DateTime:
+
+```csharp
+[Column(TypeName = "date")]
+[DataType(DataType.Date)]
+[DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}",
+    ApplyFormatInEditMode = true)]
+public DateTime StartDate { get; set; }
+```
+
+Column(TypeName = "date") removes the time component
+from SQL Server storage.
+
+DataType and DisplayFormat alone control presentation,
+not the underlying database column type.
+
+### Working with DateOnly
+
+| Operation | Syntax |
+|---|---|
+| Specific date | new DateOnly(2026, 3, 15) |
+| Today's date | DateOnly.FromDateTime(DateTime.Today) |
+| Parse string | DateOnly.Parse("2026-03-15") |
+| Format | date.ToString("yyyy-MM-dd") |
+| Add days | date.AddDays(7) |
+
+### Example Seed Data
+
+```csharp
+var student = new Student
+{
+    FirstMidName = "John",
+    LastName = "Smith",
+    EnrollmentDate = new DateOnly(2026, 3, 15)
+};
+```
+
+### Important Reminders
+
+- Database-generated keys should normally not be assigned manually.
+- Non-generated keys must be assigned before saving.
+- Use DateOnly when no time component is required.
+- MM means month; mm means minutes.
+- Verify generated column types in migration files.
+- Follow the actual question's model requirements.

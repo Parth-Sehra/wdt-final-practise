@@ -24,7 +24,7 @@ public class Department
     [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}",
         ApplyFormatInEditMode = true)]
     [Display(Name = "Start Date")]
-    public DateTime StartDate { get; set; }
+    public DateOnly StartDate { get; set; }
 
     // Optional foreign key: a department may not have an administrator.
     public int? InstructorID { get; set; }
