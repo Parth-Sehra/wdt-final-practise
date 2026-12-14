@@ -1,0 +1,53 @@
+@model IEnumerable<SchoolManagement.Models.Course>
+
+@{
+    ViewData["Title"] = "Courses";
+}
+
+<h1>Courses</h1>
+
+<p class="text-muted">View all available courses and their departments.</p>
+
+@* Display each course as a row in a Bootstrap table. *@
+<table class="table table-striped table-hover">
+    <thead>
+        <tr>
+            <th>
+                @Html.DisplayNameFor(model => model.CourseID)
+            </th>
+            <th>
+                @Html.DisplayNameFor(model => model.Title)
+            </th>
+            <th>
+                @Html.DisplayNameFor(model => model.Credits)
+            </th>
+            <th>Department</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (var course in Model)
+        {
+            <tr>
+                <td>
+                    @Html.DisplayFor(modelItem => course.CourseID)
+                </td>
+                <td>
+                    @Html.DisplayFor(modelItem => course.Title)
+                </td>
+                <td>
+                    @Html.DisplayFor(modelItem => course.Credits)
+                </td>
+                <td>
+                    @course.Department.Name
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@* Provide feedback when there are no records to display. *@
+@if (!Model.Any())
+{
+    <p>No courses found.</p>
+}

@@ -1364,3 +1364,221 @@ seed records are not inserted.
 
 See Data/SeedData.cs for a complete example containing
 seven related entities and 35 seed records.
+
+
+## 15. MVC Controllers, Razor Views and Displaying Data
+
+Reference: RMIT WDT Week 9 Lectorial, MvcMovie example.
+Practice implementation and explanations assisted by OpenAI ChatGPT.
+
+### 15.1. MVC Naming Conventions
+
+Controller:
+
+Controllers/CoursesController.cs
+
+Corresponding view:
+
+Views/Courses/Index.cshtml
+
+Controller suffix is omitted from the Views folder name.
+
+Default route:
+
+{controller=Home}/{action=Index}/{id?}
+
+Examples:
+
+- /Courses -> CoursesController.Index()
+- /Courses/Index -> CoursesController.Index()
+- /Courses/Edit/1001 -> CoursesController.Edit(1001)
+
+### 15.2. Basic Controller Structure
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SchoolManagement.Data;
+
+namespace SchoolManagement.Controllers;
+
+public class CoursesController : Controller
+{
+    private readonly SchoolContext _context;
+
+    // Receive DbContext through dependency injection.
+    public CoursesController(SchoolContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        // Retrieve records and related data.
+        var courses = await _context.Courses
+            .Include(c => c.Department)
+            .AsNoTracking()
+            .OrderBy(c => c.CourseID)
+            .ToListAsync();
+
+        return View(courses);
+    }
+}
+```
+
+### 15.3. Common EF Core Query Methods
+
+| Method | Purpose |
+|---|---|
+| Include(x => x.Navigation) | Eager load related entities |
+| AsNoTracking() | Disable tracking for read-only queries |
+| Where(x => condition) | Filter records |
+| OrderBy(x => x.Property) | Sort ascending |
+| OrderByDescending(x => x.Property) | Sort descending |
+| ToListAsync() | Execute query and retrieve a list |
+| Any() | Check whether records exist |
+
+Use await with asynchronous database operations.
+
+Use Task<IActionResult> for asynchronous MVC actions.
+
+Include() loads navigation properties needed by the View.
+
+### 15.4. Basic Razor Listing View
+
+```razor
+@model IEnumerable<SchoolManagement.Models.Course>
+
+@{
+    ViewData["Title"] = "Courses";
+}
+
+<h1>Courses</h1>
+
+<table class="table table-striped table-hover">
+    <thead>
+        <tr>
+            <th>
+                @Html.DisplayNameFor(model => model.Title)
+            </th>
+            <th>Department</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>
+                    @Html.DisplayFor(modelItem => item.Title)
+                </td>
+                <td>@item.Department.Name</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (!Model.Any())
+{
+    <p>No records found.</p>
+}
+```
+
+### 15.5. Razor Syntax
+
+| Syntax | Purpose |
+|---|---|
+| @model | Declare expected model type |
+| Model | Access data passed by the Controller |
+| @{ } | Execute C# statements |
+| @foreach | Iterate over a collection |
+| @if | Conditional rendering |
+| @item.Property | Display property value |
+| @Html.DisplayNameFor() | Display property heading |
+| @Html.DisplayFor() | Display formatted property value |
+| ViewData["Title"] | Set page title |
+| @* comment *@ | Razor server-side comment |
+
+### 15.6. Optional Navigation Properties
+
+```razor
+@(instructor.OfficeAssignment?.Location ?? "Not assigned")
+```
+
+?. accesses a property only when the object is not null.
+
+?? supplies a fallback value when the result is null.
+
+Useful when displaying optional relationships.
+
+### 15.7. Navbar and Tag Helpers
+
+Modify Views/Shared/_Layout.cshtml.
+
+Add links inside the navbar's unordered list.
+
+```razor
+<li class="nav-item">
+    <a class="nav-link text-dark"
+       asp-controller="Courses"
+       asp-action="Index">Courses</a>
+</li>
+```
+
+Tag Helpers:
+
+| Attribute | Purpose |
+|---|---|
+| asp-controller | Target controller |
+| asp-action | Target action |
+| asp-route-id | Supply route ID |
+
+Example link passing an ID:
+
+```razor
+<a asp-action="Edit"
+   asp-route-id="@item.CourseID">Edit</a>
+```
+
+### 15.8. Bootstrap UI Classes
+
+| Class | Purpose |
+|---|---|
+| table | Standard table styling |
+| table-striped | Alternating row shading |
+| table-hover | Highlight hovered rows |
+| text-muted | Subdued text |
+| btn | Base button styling |
+| btn-primary | Primary action button |
+| btn-secondary | Secondary action button |
+| btn-danger | Destructive action button |
+
+Bootstrap is included in the MVC template.
+
+### 15.9. Common MVC Action Results
+
+| Result | Purpose |
+|---|---|
+| View() | Render Razor view |
+| View(model) | Render view with data |
+| NotFound() | HTTP 404 |
+| BadRequest() | HTTP 400 |
+| RedirectToAction() | Redirect to another action |
+
+### 15.10. Verify
+
+```bash
+dotnet build
+dotnet run --project SchoolManagement
+```
+
+Visit the relevant controller route.
+
+Important reminders:
+
+- Controller retrieves data and passes it to View.
+- Views should not directly query DbContext.
+- Use Include() to retrieve required related entities.
+- Handle nullable navigation properties.
+- Match controller, action and view names.
+- Add navbar links for required pages.
+- Acknowledge all sources actually used.
